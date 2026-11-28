@@ -4,7 +4,6 @@ from pathlib import Path
 import streamlit as st
 from dotenv import load_dotenv
 
-from brain import ask_gemini, ask_gemini_stream
 from brain import ask_gemini_stream
 from rag import (
     load_embedding_model,
@@ -374,7 +373,9 @@ if st.session_state.pending_question:
     question = st.session_state.pending_question
     st.session_state.pending_question = None
 else:
-    question = st.chat_input("Ask any Mechanical Engineering concept, numerical problem, or question...")
+    question = st.chat_input(
+        "Ask any Mechanical Engineering concept, numerical problem, or question..."
+    )
 
 if question:
     # 1. Append & render user message
@@ -384,24 +385,16 @@ if question:
 
     # 2. Extract recent conversation context (last 6 turns)
     previous_messages = st.session_state.messages[:-1][-6:]
-    history = "\n".join(
+    history = "\\n".join(
         f"{m['role'].upper()}: {m['content']}" for m in previous_messages
     )
 
-    # 3. Retrieve relevant study materials & Stream response
+    # 3. Retrieve relevant study materials & stream response
     with st.chat_message("assistant", avatar="⚙️"):
         retrieved_documents = []
         context = ""
 
-    # Search relevant study materials
-
-    with st.chat_message("assistant"):
-
-        retrieved_documents = []
-        context = ""
-
-        with st.spinner("MechMate is studying your notes..."):
-        # Fast vector search
+        # Fast vector search over uploaded study materials
         with st.spinner("🔍 MechMate is consulting your study notes..."):
             try:
                 retrieved_documents = retrieve_context(
@@ -413,10 +406,13 @@ if question:
                 )
                 context = build_context(retrieved_documents)
             except Exception as rag_err:
-                st.warning(f"Note: Vector retrieval skipped ({rag_err}). Relying on engineering fundamentals.")
+                st.warning(
+                    f"Note: Vector retrieval skipped ({rag_err}). "
+                    "Relying on engineering fundamentals."
+                )
                 context = ""
 
-        # Stream LLM Response
+        # Stream the Gemini response
         try:
             stream_generator = ask_gemini_stream(
                 question=question,
@@ -427,22 +423,32 @@ if question:
             )
             answer = st.write_stream(stream_generator)
 
-            # Styled Source Citation Cards
+            # Display source citation cards
             if retrieved_documents:
-                with st.expander(f"📚 **Verified Study Sources ({len(retrieved_documents)} citations)**", expanded=False):
+                with st.expander(
+                    f"📚 **Verified Study Sources "
+                    f"({len(retrieved_documents)} citations)**",
+                    expanded=False
+                ):
                     for item in retrieved_documents:
-                        st.markdown(f"""
-                        <div class="source-box">
-                            <span class="source-badge badge-file">📄 {item['source']}</span>
-                            <span class="source-badge badge-subject">🏷️ {item['subject']}</span>
-                            <span class="source-badge badge-page">📖 Page {item['page']}</span>
-                            <div style="margin-top: 6px; font-size: 0.85rem; color: #aaa;">
-                                <em>"{item['text'][:220]}..."</em>
+                        st.markdown(
+                            f"""
+                            <div class="source-box">
+                                <span class="source-badge badge-file">📄 {item['source']}</span>
+                                <span class="source-badge badge-subject">🏷️ {item['subject']}</span>
+                                <span class="source-badge badge-page">📖 Page {item['page']}</span>
+                                <div style="margin-top: 6px; font-size: 0.85rem; color: #aaa;">
+                                    <em>"{item['text'][:220]}..."</em>
+                                </div>
                             </div>
-                        </div>
-                        """, unsafe_allow_html=True)
+                            """,
+                            unsafe_allow_html=True
+                        )
             else:
-                st.caption("ℹ️ *Answer generated from Mechanical Engineering knowledge base (no specific uploaded PDF matched).*")
+                st.caption(
+                    "ℹ️ *Answer generated from Mechanical Engineering knowledge "
+                    "base (no specific uploaded PDF matched).*"
+                )
 
         except Exception as error:
             answer = (
@@ -452,4 +458,6 @@ if question:
             st.error(f"{answer}\n\n**Details:** `{error}`")
 
     # 4. Save response to session state
-    st.session_state.messages.append({"role": "assistant", "content": answer})
+    st.session_state.messages.append(
+        {"role": "assistant", "content": answer}
+    )
